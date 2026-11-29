@@ -1,0 +1,69 @@
+index.html
+  s_568c1f300abcae::t_6e5fd6e8a9ecd4 1-17
+src/input/controller.ts
+  s_568c1f300abcae::t_a29d5de6cc31fd 1-1653
+src/main.ts
+  s_568c1f300abcae::t_80314dc941e921 1-500
+src/model/deps.ts
+  s_568c1f300abcae::t_df5ae816366493 1-159
+src/model/example.ts
+  s_568c1f300abcae::t_f70dcbf5ad1582 1-98
+src/model/layout.ts
+  s_568c1f300abcae::t_470b33e8a80337 1-140
+src/model/persist.ts
+  s_568c1f300abcae::t_f727bcc56f558e 1-195
+src/model/remote.ts
+  s_568c1f300abcae::t_eaa8867cae4d00 1-92
+src/model/store.ts
+  s_568c1f300abcae::t_989babb148717a 1-165
+src/model/types.ts
+  s_568c1f300abcae::t_193bf119c5a2f1 1-80
+src/style.css
+  s_568c1f300abcae::t_e103899169c1a0 1-643
+src/ui/controls.ts
+  s_568c1f300abcae::t_6f04c85892f434 1-79
+src/ui/cursors.ts
+  s_568c1f300abcae::t_9d4fbadcbde26d 1-39
+src/ui/editor.ts
+  s_568c1f300abcae::t_c66c7763377bb2 1-466
+src/ui/lock.ts
+  s_568c1f300abcae::t_f88895341b8a40 1-154
+src/ui/palette.ts
+  s_568c1f300abcae::t_881187571b8be0 1-157
+src/ui/toolbar.ts
+  s_568c1f300abcae::t_e1b35f1a914b30 1-121
+src/view/camera.ts
+  s_568c1f300abcae::t_6e81e394cf2bd5 1-206
+src/view/geometry.ts
+  s_568c1f300abcae::t_f29d0f14282c54 1-289
+src/view/renderer.ts
+  s_568c1f300abcae::t_5c954494fd0ed4 1-1256
+src/view/text.ts
+  s_568c1f300abcae::t_92d17bdc36633c 1-165
+src/view/theme.ts
+  s_568c1f300abcae::t_bf04044cde3746 1-112
+src/view/ui-state.ts
+  s_568c1f300abcae::t_f02ad2dc192840 1-93
+tests/model.test.ts
+  s_568c1f300abcae::t_199c46644ae1b0 1-238
+src/model/time.ts
+  s_568c1f300abcae::t_a9597eb8a3346b 1-46
+src/ui/dom.ts
+  s_568c1f300abcae::t_aec901be069d76 1-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "c36876916d15ffe5c80d68fb3076109dbe92a9a7",
+  "prompts": {},
+  "sessions": {
+    "s_568c1f300abcae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6d5881da-82a2-4ba5-880a-7b9de92eb768",
+        "model": "unknown"
+      },
+      "human_author": "Kamil Morcay <mkmorcay@gmail.com>"
+    }
+  }
+}
