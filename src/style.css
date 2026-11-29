@@ -1,0 +1,643 @@
+:root {
+  --bg: #f6f5f8;
+  --surface: #ffffff;
+  --ink: #27263a;
+  --ink-soft: #5e5c76;
+  --muted: #9c9ab0;
+  --hair: #e6e5ec;
+  --hair-strong: #cfcdda;
+  --hover: #f1eff8;
+  --accent: #6c5ce7;
+  --accent-soft: rgba(108, 92, 231, 0.12);
+  --coral: #ff5d73;
+  --danger: #e5484d;
+  --font: 'Nunito Variable', 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Shadows carry a hint of the accent colour so floating pieces feel soft, not grey. */
+  --lift: 0 2px 4px rgba(60, 50, 140, 0.06), 0 14px 34px rgba(60, 50, 140, 0.16);
+  --lift-low: 0 1px 2px rgba(60, 50, 140, 0.06), 0 6px 18px rgba(60, 50, 140, 0.11);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  /* Sideways scrolling must move the canvas, not go back a page. */
+  overscroll-behavior: none;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  cursor: var(--cursor, default);
+}
+
+#board {
+  position: fixed;
+  inset: 0;
+  display: block;
+  touch-action: none;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+#overlay > * {
+  pointer-events: auto;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ico {
+  display: inline-flex;
+}
+
+/* ───────────── typing in place ───────────── */
+
+/* A bare field laid exactly over the text it edits on the canvas. */
+.inline {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  font-family: var(--font);
+  line-height: 1.5;
+  caret-color: var(--accent);
+  cursor: text;
+}
+
+.inline::placeholder {
+  color: currentColor;
+  opacity: 0.42;
+}
+
+.inline.dark::placeholder {
+  opacity: 0.6;
+}
+
+/* A name being typed: it wraps and re-sizes with every keystroke, like the drawn text. */
+.inline.title {
+  resize: none;
+  overflow: hidden;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+/* The goal is too small on screen to type inside it. */
+.inline.float {
+  padding: 0 11px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 0 0 2px var(--accent), var(--lift-low);
+}
+
+.inline.notes {
+  resize: none;
+  overflow: auto;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 16px;
+  opacity: 0.9;
+}
+
+/* Labels and colours: a slim row where the hover buttons were. */
+.row-picker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 5px 7px;
+  background: var(--surface);
+  border-radius: 14px;
+  box-shadow: var(--lift-low);
+  outline: none;
+}
+
+.row-picker .chips {
+  display: flex;
+  gap: 5px;
+}
+
+.row-picker .chips:empty {
+  display: none;
+}
+
+.row-picker .chip {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1.5px solid;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.row-picker input {
+  width: 96px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1.5px dashed var(--hair-strong);
+  background: none;
+  outline: none;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: text;
+}
+
+.row-picker input:focus {
+  border: 1.5px solid var(--accent);
+}
+
+.row-picker .swatches {
+  display: flex;
+  gap: 5px;
+  padding: 0 2px;
+}
+
+.row-picker .swatch {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid;
+}
+
+.row-picker .swatch:hover {
+  scale: 1.12;
+}
+
+.row-picker .swatch[aria-checked='true'] {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink);
+}
+
+/* ───────────── app name and tools ───────────── */
+
+.appbar {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  height: 48px;
+  padding: 0 16px 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface);
+  border-radius: 14px;
+  box-shadow: var(--lift-low);
+}
+
+/* The app's name: a hand-drawn marker face with its letters bouncing off the baseline. */
+.appbar .name {
+  font-family: 'Shantell Sans Variable', var(--font);
+  font-size: 23px;
+  font-weight: 800;
+  font-variation-settings: 'BNCE' 40, 'INFM' 60, 'SPAC' 0;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.appbar .sparkle {
+  display: inline-flex;
+  margin: -4px -6px 0 -2px;
+}
+
+.side {
+  position: absolute;
+  top: 80px;
+  left: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.tools {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px;
+  background: var(--surface);
+  border-radius: 14px;
+  box-shadow: var(--lift-low);
+}
+
+.appbar button,
+.tools button {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink);
+}
+
+.appbar button:hover,
+.tools button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.tools button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.tools button:disabled {
+  color: var(--hair-strong);
+  cursor: default;
+}
+
+/* The emoji choices fly out beside the emoji tool. */
+.tray {
+  position: absolute;
+  top: 164px;
+  left: 58px;
+  display: grid;
+  grid-template-columns: repeat(6, 36px);
+  gap: 2px;
+  padding: 8px;
+  background: var(--surface);
+  border-radius: 14px;
+  box-shadow: var(--lift);
+  animation: pop-in 110ms ease-out;
+}
+
+.tray button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font-size: 21px;
+  line-height: 1;
+}
+
+.tray button:hover {
+  background: var(--hover);
+}
+
+/* ───────────── lock screen ───────────── */
+
+/* Covers everything: nothing of the plan is on the page until the PIN has been given. */
+.lock {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background-color: var(--bg);
+  background-image: radial-gradient(circle, #d8d7de 1px, transparent 1.4px);
+  background-size: 20px 20px;
+  cursor: var(--cursor, default);
+}
+
+.lock-card {
+  width: min(380px, 100%);
+  padding: 28px 28px 24px;
+  background: var(--surface);
+  border-radius: 22px;
+  box-shadow: var(--lift);
+  text-align: center;
+}
+
+.lock-name {
+  font-family: 'Shantell Sans Variable', var(--font);
+  font-size: 22px;
+  font-weight: 800;
+  font-variation-settings: 'BNCE' 40, 'INFM' 60, 'SPAC' 0;
+  color: var(--accent);
+}
+
+.lock-card h1 {
+  margin: 18px 0 6px;
+  font-size: 22px;
+  font-weight: 900;
+}
+
+.lock-card .text {
+  margin: 0 0 18px;
+  color: var(--ink-soft);
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.lock-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lock-card input {
+  height: 48px;
+  padding: 0 16px;
+  border: 2px solid var(--hair);
+  border-radius: 14px;
+  background: var(--surface);
+  outline: none;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  text-align: center;
+  cursor: text;
+}
+
+.lock-card input::placeholder {
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.lock-card input:focus {
+  border-color: var(--accent);
+}
+
+.lock-card input:disabled {
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.lock-card .error {
+  min-height: 20px;
+  margin: 0;
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.lock-card button {
+  height: 48px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.lock-card button:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.lock-card button:disabled {
+  background: var(--hair-strong);
+  cursor: default;
+}
+
+/* ───────────── corner controls ───────────── */
+
+.controls {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 5px;
+  background: var(--surface);
+  border-radius: 18px;
+  box-shadow: var(--lift-low);
+}
+
+.controls button {
+  position: relative;
+  height: 34px;
+  min-width: 34px;
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 13px;
+  background: none;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.controls button:hover {
+  background: var(--hover);
+  color: var(--accent);
+}
+
+/* The first button is "Today": its dot wears the same coral as the today line. */
+.controls button:first-child .ico {
+  color: var(--coral);
+}
+
+.controls .sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  background: var(--hair);
+}
+
+.controls button.due::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--coral);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+/* ───────────── hint and messages ───────────── */
+
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  translate: -50% 0;
+  max-width: calc(100vw - 32px);
+  padding: 9px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--lift-low);
+  color: var(--ink-soft);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none !important;
+}
+
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 84px;
+  translate: -50% 0;
+  max-width: calc(100vw - 32px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 600;
+  box-shadow: var(--lift);
+}
+
+.toast button {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: #c9c1ff;
+  font-weight: 800;
+}
+
+.toast button:hover {
+  text-decoration: underline;
+}
+
+.meter {
+  position: absolute;
+  left: 18px;
+  bottom: 18px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none !important;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+
+/* ───────────── search ───────────── */
+
+.palette {
+  position: absolute;
+  top: 84px;
+  left: 50%;
+  translate: -50% 0;
+  width: min(520px, calc(100vw - 32px));
+  background: var(--surface);
+  border-radius: 20px;
+  box-shadow: var(--lift);
+  overflow: hidden;
+  animation: pop-in 110ms ease-out;
+}
+
+.palette .field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 18px;
+  color: var(--accent);
+  border-bottom: 1px solid var(--hair);
+}
+
+.palette input {
+  flex: 1;
+  height: 52px;
+  border: 0;
+  outline: none;
+  background: none;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: text;
+}
+
+.palette input::placeholder {
+  color: var(--muted);
+}
+
+.palette .results {
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.palette .result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.palette .result[aria-selected='true'] {
+  background: var(--hover);
+}
+
+.palette .label {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette .detail {
+  flex: none;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.palette .none {
+  padding: 14px 12px;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .palette,
+  .tray {
+    animation: none;
+  }
+}
