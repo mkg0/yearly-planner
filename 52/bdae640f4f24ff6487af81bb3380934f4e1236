@@ -1,0 +1,25 @@
+server.js
+  s_568c1f300abcae::t_3650e45a285a49 1-261
+server/lockout.js
+  s_568c1f300abcae::t_fc066e4edd8545 1-38
+server/plan.js
+  s_568c1f300abcae::t_8969f360807ad4 1-57
+tests/server.test.js
+  s_568c1f300abcae::t_0a15d72aa62363 1-105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "52bdae640f4f24ff6487af81bb3380934f4e1236",
+  "prompts": {},
+  "sessions": {
+    "s_568c1f300abcae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6d5881da-82a2-4ba5-880a-7b9de92eb768",
+        "model": "unknown"
+      },
+      "human_author": "Kamil Morcay <mkmorcay@gmail.com>"
+    }
+  }
+}
