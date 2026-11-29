@@ -1,0 +1,50 @@
+{
+  "name": "yearly-planner",
+  "version": "0.1.0",
+  "description": "A smooth, infinite canvas for planning years ahead: goals on a timeline of months, linked by what has to come first.",
+  "private": true,
+  "license": "MIT",
+  "author": "Mehmet Kamil Morçay",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mkg0/yearly-planner.git"
+  },
+  "homepage": "https://github.com/mkg0/yearly-planner#readme",
+  "bugs": {
+    "url": "https://github.com/mkg0/yearly-planner/issues"
+  },
+  "keywords": [
+    "planner",
+    "timeline",
+    "goals",
+    "canvas",
+    "roadmap",
+    "self-hosted"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "start": "npm run build && node server.js",
+    "serve": "node server.js",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "check:ui": "node scripts/interact.mjs .check-shots",
+    "check:speed": "node scripts/perf.mjs 2000",
+    "check:server": "npm run build && node scripts/server-check.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/nunito": "^5.3.0",
+    "@fontsource-variable/shantell-sans": "^5.3.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.1",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  }
+}

@@ -1,0 +1,16 @@
+node_modules/
+dist/
+*.log
+
+# what server.js keeps: the plan, its backups, and the PIN (as a hash)
+data/
+*.tmp
+
+# output of the browser checks
+.check-shots/
+
+# operating system, editors and tools
+.DS_Store
+.vscode/
+.idea/
+.claude/
