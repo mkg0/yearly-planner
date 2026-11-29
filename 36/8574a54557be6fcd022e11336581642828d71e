@@ -1,0 +1,21 @@
+.github/workflows/ci.yml
+  s_568c1f300abcae::t_e68ef9a8cab482 1-20
+README.md
+  s_568c1f300abcae::t_1228a175ade4ff 1-153
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "368574a54557be6fcd022e11336581642828d71e",
+  "prompts": {},
+  "sessions": {
+    "s_568c1f300abcae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6d5881da-82a2-4ba5-880a-7b9de92eb768",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Kamil Morcay <mkmorcay@gmail.com>"
+    }
+  }
+}
