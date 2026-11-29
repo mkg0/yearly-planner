@@ -1,0 +1,29 @@
+scripts/interact.mjs
+  s_568c1f300abcae::t_a9d8db8886ed25 1-398
+scripts/launch.mjs
+  s_568c1f300abcae::t_28b5badaab747f 1-10
+scripts/perf.mjs
+  s_568c1f300abcae::t_f493c215911e4a 1-51
+scripts/profile.mjs
+  s_568c1f300abcae::t_c33dff2515e0de 1-53
+scripts/server-check.mjs
+  s_568c1f300abcae::t_7cc3d09f2b2709 1-220
+scripts/shots.mjs
+  s_568c1f300abcae::t_36684b4c8e912e 1-57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "a7317e307ca46d0000059a35a1b8f53fd4713dae",
+  "prompts": {},
+  "sessions": {
+    "s_568c1f300abcae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6d5881da-82a2-4ba5-880a-7b9de92eb768",
+        "model": "unknown"
+      },
+      "human_author": "Kamil Morcay <mkmorcay@gmail.com>"
+    }
+  }
+}
