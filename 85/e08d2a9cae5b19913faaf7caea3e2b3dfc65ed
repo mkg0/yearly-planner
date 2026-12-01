@@ -1,0 +1,50 @@
+src/model/deps.ts
+  s_568c1f300abcae::t_5e4ace213599c7 63-96
+  s_568c1f300abcae::t_e47b2f9d88a001 62
+src/view/geometry.ts
+  s_568c1f300abcae::t_75adaa1153d07e 242-243,247-266,283-309
+src/view/ui-state.ts
+  s_568c1f300abcae::t_8279a1d853849a 51-52,82
+src/view/theme.ts
+  s_568c1f300abcae::t_58c719f99ac0ed 26-27
+  s_568c1f300abcae::t_8279a1d853849a 93,96,98-100
+src/model/layout.ts
+  s_568c1f300abcae::t_2f64b96c10286e 141-162
+src/input/controller.ts
+  s_568c1f300abcae::t_2f64b96c10286e 3,1163-1167,1172-1173
+  s_568c1f300abcae::t_5e4ace213599c7 4,845,847,851-858,1144-1152,1155
+  s_568c1f300abcae::t_8279a1d853849a 88-89,304-313,1483,1486,1488-1499
+  s_568c1f300abcae::t_414a2eb7a1ea96 86-87
+tests/model.test.ts
+  s_568c1f300abcae::t_9cd5f3a45baf36 3,7,268-316
+  s_568c1f300abcae::t_e5db7f1888fbfd 5,240-267
+src/view/renderer.ts
+  s_568c1f300abcae::t_ac6e15ece9927d 707
+  s_568c1f300abcae::t_58c719f99ac0ed 554
+  s_568c1f300abcae::t_8773515e5cff07 585-586,590-594,625-628
+  s_568c1f300abcae::t_6672392235c1b9 72
+  s_568c1f300abcae::t_8279a1d853849a 7,737
+  s_568c1f300abcae::t_c7fac9c2b87647 73
+  s_568c1f300abcae::t_33870fabb3ff5b 546-550,552,556-559,561-564,568,573-580,587-589,595-599,609-610,620-623,1205
+  s_568c1f300abcae::t_e5524d89175a5d 195,197
+  s_568c1f300abcae::t_75adaa1153d07e 569-572
+scripts/interact.mjs
+  s_568c1f300abcae::t_e5db7f1888fbfd 392-425
+  s_568c1f300abcae::t_9cd5f3a45baf36 132-138,289,302-309
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "85e08d2a9cae5b19913faaf7caea3e2b3dfc65ed",
+  "prompts": {},
+  "sessions": {
+    "s_568c1f300abcae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6d5881da-82a2-4ba5-880a-7b9de92eb768",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Kamil Morcay <mkmorcay@gmail.com>"
+    }
+  }
+}
