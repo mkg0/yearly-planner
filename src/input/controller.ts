@@ -1,7 +1,7 @@
 import type { BigGoal, Doc, Goal, Id, Item, Snap } from '../model/types';
 import { uid, type Store } from '../model/store';
-import { GOAL_H, Y_SNAP, bandAtWorldY, snapY, type BandId } from '../model/layout';
-import { applyPush, minStart, pushPreview, requiredStart, setGoalSnap, spansOf, wouldCycle } from '../model/deps';
+import { GOAL_H, Y_SNAP, bandAtWorldY, snapY, stickY, type BandId } from '../model/layout';
+import { applyPush, minStart, pushPreview, requiredStart, setGoalSnap, spansOf, wouldCycle, linkedInRow } from '../model/deps';
 import { nowMonthFloat, snapFloor, snapRound } from '../model/time';
 import { PPM_MIN, syFor, type Camera } from '../view/camera';
 import { depVisibility, noteCorners, type Renderer } from '../view/renderer';
@@ -83,6 +83,10 @@ const NEW_BIG = '~new-big';
 
 /** Zoom at which a goal is tall enough to show and edit its notes. */
 const NOTES_PPM = 380;
+/** How close, in screen pixels, a dragged goal's edge must come to another goal's edge to stick to it. */
+const STICK_PX = 7;
+/** How long a goal just marked done shows its party emoji before the tick takes over. */
+const CELEBRATE_MS = 2600;
 
 export class Controller {
   private drag: Drag | null = null;
@@ -297,6 +301,16 @@ export class Controller {
       if (Math.hypot(x - h.x, y - h.y) <= 8) return { kind: 'goal', id, part: 'link' };
     }
 
+    // A short arrow between neighbours lies over the edges of both goals, so
+    // it is looked for before them; otherwise it could never be picked.
+    const faint = depVisibility(cam.ppm) < 0.06;
+    if (!faint) {
+      for (let i = doc.deps.length - 1; i >= 0; i--) {
+        const c = this.renderer.depCurveFor(lay, idx, doc.deps[i].from, doc.deps[i].to);
+        if (c?.bare && (c.tx - c.ux * 5 - x) ** 2 + (c.ty - c.uy * 5 - y) ** 2 < 36) return { kind: 'dep', id: doc.deps[i].id };
+      }
+    }
+
     // resize grips of the selected goal reach a little outside it
     if (selId) {
       const g = idx.goal.get(selId);
@@ -330,7 +344,6 @@ export class Controller {
     }
 
     // dependency arrows (only the ones currently drawn)
-    const faint = depVisibility(cam.ppm) < 0.06;
     for (let i = doc.deps.length - 1; i >= 0; i--) {
       const d = doc.deps[i];
       if (faint) break;
@@ -829,15 +842,20 @@ export class Controller {
         ui.pushGhosts = null;
         if (started && preview && d.mode === 'goal' && d.newBig) {
           // dropped on the open canvas under the rows: a new big goal forms around it
+          // and the goals joined to it by arrows
           const moved = this.store.indexOf(preview).goal.get(d.id)!;
+          const inside = new Map(preview.goals.filter((o) => o.parent === NEW_BIG).map((o) => [o.id, o]));
           const id = uid();
           this.store.update((doc) => {
             doc.bigGoals.push({ id, title: '', notes: '', color: (3 + doc.bigGoals.length) % 8, start: moved.start, end: moved.end, collapsed: false });
-            const g = doc.goals.find((o) => o.id === d.id)!;
-            g.start = moved.start;
-            g.end = moved.end;
-            g.y = moved.y;
-            g.parent = id;
+            for (const g of doc.goals) {
+              const to = inside.get(g.id);
+              if (!to) continue;
+              g.start = to.start;
+              g.end = to.end;
+              g.y = to.y;
+              g.parent = id;
+            }
             applyPush(doc, [d.id]);
           });
           this.select({ kind: 'big', id });
@@ -1123,10 +1141,18 @@ export class Controller {
     // new big goal at the bottom of the stack: that is what dropping it makes.
     d.newBig = over === null && wy > lay.rowsBottom;
     if (d.newBig) {
-      const moved: Goal = { ...g, start, end: start + len, y: 8, parent: NEW_BIG };
+      // Goals joined to it by arrows come along, keeping their places relative to each other.
+      const group = linkedInRow(doc, g.id);
+      let top = g.y;
+      for (const o of doc.goals) if (group.has(o.id) && o.y < top) top = o.y;
+      const goals = doc.goals.map((o) => {
+        if (!group.has(o.id)) return o;
+        const span = o.id === g.id ? { start, end: start + len } : null;
+        return { ...o, ...span, y: 8 + o.y - top, parent: NEW_BIG };
+      });
       const preview: Doc = {
         ...doc,
-        goals: doc.goals.map((o) => (o.id === g.id ? moved : o)),
+        goals,
         bigGoals: [...doc.bigGoals, { id: NEW_BIG, title: '', notes: '', color: (3 + doc.bigGoals.length) % 8, start, end: start + len, collapsed: false }],
       };
       ui.pushGhosts = pushPreview(preview, [g.id]);
@@ -1134,12 +1160,17 @@ export class Controller {
       return;
     }
 
+    // Passing the top or bottom edge of another goal in the same months, it
+    // sticks to that edge; a little further and it moves on over the goal.
+    const parent = band.id === 'free' ? null : band.id;
+    const neighbours = doc.goals.filter((o) => o.id !== g.id && o.parent === parent);
+    const reach = Math.min(10, STICK_PX / cam.sy);
     const moved: Goal = {
       ...g,
       start,
       end: start + len,
-      y: snapY(wy - d.offY - band.contentTop),
-      parent: band.id === 'free' ? null : band.id,
+      y: stickY(wy - d.offY - band.contentTop, start, start + len, neighbours, reach),
+      parent,
     };
     const preview: Doc = { ...doc, goals: doc.goals.map((o) => (o.id === g.id ? moved : o)) };
     ui.pushGhosts = pushPreview(preview, [g.id]);
@@ -1449,10 +1480,23 @@ export class Controller {
   }
 
   toggleDone(id: Id) {
+    let done = false;
     this.store.update((doc) => {
       const g = doc.goals.find((o) => o.id === id);
-      if (g) g.done = !g.done;
+      if (g) done = g.done = !g.done;
     });
+    // A goal just finished celebrates for a moment before settling into its tick.
+    const { celebrating } = this.ui;
+    if (!done) {
+      celebrating.delete(id);
+      return;
+    }
+    const until = performance.now() + CELEBRATE_MS;
+    celebrating.set(id, until);
+    window.setTimeout(() => {
+      if (celebrating.get(id) === until) celebrating.delete(id);
+      this.frame();
+    }, CELEBRATE_MS + 20);
   }
 
   toggleCollapsed(id: Id) {

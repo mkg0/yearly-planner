@@ -129,6 +129,13 @@ await page.keyboard.press('Escape');
 
 // 6. hover buttons: done, precision, label
 results.doneButton = (await press(b.id, 'done')) && (await state()).goals.find((g) => g.id === b.id).done;
+// just finished, it celebrates; a few seconds on it has settled into its tick
+const partying = (id) => page.evaluate((id) => (window.__planner.ui.celebrating.get(id) ?? 0) > performance.now(), id);
+const partyAtFirst = await partying(b.id);
+await shot('15a-just-done');
+await page.waitForTimeout(2800);
+results.doneCelebratesThenSettles = partyAtFirst && !(await partying(b.id)) && (await page.evaluate(() => window.__planner.ui.celebrating.size)) === 0;
+await shot('15b-done-settled');
 await press(b.id, 'done');
 await shot('15-hover-buttons');
 results.precisionButton = (await press(a.id, 'snap')) && (await state()).goals.find((g) => g.id === a.id).snap === 3;
@@ -279,6 +286,7 @@ await page.evaluate(() => { const p = window.__planner; p.cam.stop(); p.cam.y = 
 await page.waitForTimeout(80);
 ra = await rectOf(a.id);
 const underRows = (await page.evaluate(() => { const p = window.__planner; return p.cam.wy(p.store.layout.rowsBottom); })) + 70;
+const rowBefore = (await state()).goals.map((g) => ({ id: g.id, parent: g.parent, y: g.y }));
 await page.mouse.move(ra.x + ra.w / 2, ra.y + ra.h / 2);
 await page.mouse.down();
 await page.mouse.move(ra.x + ra.w / 2 + 10, underRows, { steps: 10 });
@@ -291,6 +299,14 @@ await page.keyboard.press('Enter');
 s = await state();
 results.dragOut = { previewBigs, bigs: s.big, parented: !!s.goals.find((g) => g.id === a.id).parent, underRows: Math.round(underRows) };
 results.dragOutMakesBig = previewBigs === bigsBefore + 2 && s.big.length === bigsBefore + 2 && s.big.includes('Radar skills') && results.dragOut.parented;
+// the goal joined to it by an arrow comes along, the two keeping their places relative to each other
+{
+  const was = (id) => rowBefore.find((g) => g.id === id);
+  const now = (id) => s.goals.find((g) => g.id === id);
+  results.linkedFollow = { sameRowBefore: was(a.id).parent === was(b.id).parent, aParent: now(a.id).parent, bParent: now(b.id).parent, offsetBefore: was(b.id).y - was(a.id).y, offsetAfter: now(b.id).y - now(a.id).y };
+  const f = results.linkedFollow;
+  results.linkedGoalsComeAlong = f.sameRowBefore && !!f.aParent && f.aParent === f.bParent && f.offsetBefore === f.offsetAfter;
+}
 await page.evaluate(() => { const p = window.__planner; p.cam.stop(); p.cam.y = -170; p.frame(); });
 await page.waitForTimeout(80);
 await page.mouse.move(40, 800);
@@ -372,6 +388,40 @@ results.noteMovesAndUndoes = movedNote.month > note.month && movedNote.y > note.
 await page.keyboard.press('Escape');
 await page.mouse.move(40, 800);
 await shot('28-canvas-items');
+
+// 10b. dragged up or down, a goal sticks to the top or bottom edge of a goal in the same months, and can still go over it
+const stick = await page.evaluate(async () => {
+  const { GOAL_H } = await import('/src/model/layout.ts');
+  const p = window.__planner;
+  const m = Math.floor(p.cam.monthAt(700));
+  const base = { title: '', notes: '', snap: 1, parent: null, tag: null, done: false };
+  p.store.update((d) => { d.goals.push({ ...base, id: 'stickA', start: m, end: m + 1, y: 120 }, { ...base, id: 'stickB', start: m + 1, end: m + 2, y: 200 }); });
+  p.frame();
+  return { GOAL_H, sy: p.cam.sy };
+});
+const previewY = () => page.evaluate(() => window.__planner.store.view.goals.find((g) => g.id === 'stickB').y);
+const rs = await rectOf('stickB');
+const sx = rs.x + rs.w / 2;
+const sy0 = rs.y + rs.h / 2;
+const up = (world) => page.mouse.move(sx, sy0 - world * stick.sy, { steps: 3 });
+await page.mouse.move(sx, sy0);
+await page.mouse.down();
+await up(20);
+const freeY = await previewY();
+await up(42); // 4 short of touching
+const nearBelow = await previewY();
+await up(50); // 4 past the edge
+const justPast = await previewY();
+await shot('29-stuck-to-edge');
+await up(64); // well past: goes over the other goal
+const over = await previewY();
+await up(118); // its bottom now near the other goal's top
+const nearAbove = await previewY();
+await page.mouse.up();
+results.stick = { freeY, nearBelow, justPast, over, nearAbove, dropped: (await state()).goals.find((g) => g.id === 'stickB').y };
+results.sticksToEdges = freeY === 180 && nearBelow === 120 + stick.GOAL_H && justPast === 120 + stick.GOAL_H && over === 136 && nearAbove === 120 - stick.GOAL_H && results.stick.dropped === nearAbove;
+await page.keyboard.press('Escape');
+await page.evaluate(() => { const p = window.__planner; p.store.update((d) => { d.goals = d.goals.filter((g) => !g.id.startsWith('stick')); }); p.frame(); });
 
 // 11. search and fly, pinch zoom, reload
 await page.keyboard.press('Meta+k');

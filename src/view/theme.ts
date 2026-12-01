@@ -23,6 +23,8 @@ export const C = {
   today: '#FF5D73',
   /** Arrows between goals: a soft lavender, so thick lines stay gentle. */
   dep: '#B7B3D6',
+  /** The pale outline around an arrow, so it reads on a card of any colour. */
+  depEdge: '#FFFFFF',
   marker: '#2F3150',
   danger: '#E5484D',
 };
@@ -88,12 +90,14 @@ export const FREE_SWATCHES: Swatch[] = [
 export const FRESH: Swatch = swatch('New', '#F3F5F7', premix('#F3F5F7', '#1B1030', 0.2), '#56545F');
 
 /**
- * A finished goal: pale pink with rosy text and a warm yellow outline. It
+ * A finished goal: pale pink with rosy text and a fresh green outline. It
  * keeps its full strength; it does not fade.
  */
-export const DONE: Swatch = swatch('Done', '#FFE1EA', '#F2C94C', '#8C3A58');
+export const DONE: Swatch = swatch('Done', '#FFE1EA', '#5CC98B', '#8C3A58');
 /** What a finished goal shows where its tick was. */
-export const DONE_EMOJI = '🎉';
+export const DONE_EMOJI = '✅';
+/** What it shows instead for a moment, right after being marked done. */
+export const CELEBRATE_EMOJI = '🎉';
 export const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
 
 /**

@@ -138,3 +138,25 @@ export function bandAtWorldY(lay: Layout, wy: number): Band | null {
 }
 
 export const snapY = (y: number) => Math.max(0, Math.round(y / Y_SNAP) * Y_SNAP);
+
+/**
+ * Where a goal being dragged up or down should sit. Goals may overlap, but as
+ * its edge comes within `reach` of the top or bottom edge of another goal in
+ * the same months, it sticks there, so the two sit flush against each other.
+ * Away from any such edge it follows the usual grid.
+ */
+export function stickY(y: number, start: number, end: number, others: Iterable<Goal>, reach: number): number {
+  let best = snapY(y);
+  let bestGap = reach;
+  for (const o of others) {
+    if (o.start > end || o.end < start) continue;
+    for (const at of [o.y - GOAL_H, o.y + GOAL_H]) {
+      const gap = Math.abs(y - at);
+      if (at >= 0 && gap <= bestGap) {
+        best = at;
+        bestGap = gap;
+      }
+    }
+  }
+  return best;
+}

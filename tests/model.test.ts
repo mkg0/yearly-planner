@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Dep, Doc, Goal } from '../src/model/types';
-import { applyPush, cascade, chainOf, minStart, pushPreview, setGoalSnap, spansOf, wouldCycle, allValid, type Span } from '../src/model/deps';
+import { applyPush, cascade, chainOf, linkedInRow, minStart, pushPreview, setGoalSnap, spansOf, wouldCycle, allValid, type Span } from '../src/model/deps';
 import { alignSpan, formatSpan, monthIndex as m, snapFloor } from '../src/model/time';
-import { BAND_ROOM, BIG_COLLAPSED_H, BIG_TITLE_H, GOAL_H, bandAtWorldY, computeLayout } from '../src/model/layout';
+import { BAND_ROOM, BIG_COLLAPSED_H, BIG_TITLE_H, GOAL_H, bandAtWorldY, computeLayout, stickY } from '../src/model/layout';
 import { validateDoc } from '../src/model/persist';
+import { depCurve } from '../src/view/geometry';
 import { Store } from '../src/model/store';
 import { exampleDoc } from '../src/model/example';
 
@@ -234,5 +235,82 @@ describe('store history', () => {
     store.cancelLast();
     expect(store.doc.goals).toHaveLength(0);
     expect(store.canRedo).toBe(false);
+  });
+});
+
+describe('dragging a goal up or down', () => {
+  const other = goal('o', 10, 12, { y: 100 });
+
+  it('sticks to the bottom or top edge of a goal in the same months', () => {
+    // coming up from below: its top meets the other goal's bottom
+    expect(stickY(100 + GOAL_H + 5, 11, 11, [other], 7)).toBe(100 + GOAL_H);
+    expect(stickY(100 + GOAL_H - 6, 11, 11, [other], 7)).toBe(100 + GOAL_H);
+    // coming down from above: its bottom meets the other goal's top
+    expect(stickY(100 - GOAL_H - 4, 12, 14, [other], 7)).toBe(100 - GOAL_H);
+  });
+
+  it('moves on over the other goal once past the edge', () => {
+    expect(stickY(100 + GOAL_H - 14, 11, 11, [other], 7)).toBe(120);
+    expect(stickY(101, 11, 11, [other], 7)).toBe(100);
+  });
+
+  it('ignores goals in other months, and edges above the top of the row', () => {
+    expect(stickY(100 + GOAL_H + 5, 13, 15, [other], 7)).toBe(140);
+    expect(stickY(3, 11, 11, [goal('top', 11, 11, { y: 20 })], 7)).toBe(4);
+  });
+
+  it('picks the nearer edge when two are in reach', () => {
+    const a = goal('a', 10, 10, { y: 0 });
+    const b = goal('b', 10, 10, { y: 2 * GOAL_H + 6 });
+    // a gap 6 units too tall for one goal: nearer to a's bottom edge
+    expect(stickY(GOAL_H + 2, 10, 10, [a, b], 7)).toBe(GOAL_H);
+    expect(stickY(GOAL_H + 5, 10, 10, [a, b], 7)).toBe(GOAL_H + 6);
+  });
+});
+
+describe('goals joined by arrows', () => {
+  it('finds everything linked to a goal within its own row', () => {
+    const d = doc(
+      [goal('a', 1), goal('b', 3), goal('c', 5), goal('side', 3), goal('alone', 9), goal('sub', 7, 7, { parent: 'big' }), goal('past', 9, 9)],
+      [dep('a', 'b'), dep('b', 'c'), dep('a', 'side'), dep('c', 'sub'), dep('sub', 'past')],
+    );
+    // forwards, backwards and sideways, but not across into the big goal or beyond it
+    expect([...linkedInRow(d, 'c')].sort()).toEqual(['a', 'b', 'c', 'side']);
+    expect([...linkedInRow(d, 'side')].sort()).toEqual(['a', 'b', 'c', 'side']);
+    expect([...linkedInRow(d, 'alone')]).toEqual(['alone']);
+    expect([...linkedInRow(d, 'sub')]).toEqual(['sub']);
+  });
+});
+
+describe('arrows between neighbours', () => {
+  const box = (x: number, y: number, w = 100, h = 34) => ({ x, y, w, h });
+
+  it('is only an arrow head across the seam when the two sit side by side', () => {
+    const c = depCurve(box(0, 0), box(106, 0));
+    expect(c.bare).toBe(true);
+    expect([c.ux, c.uy]).toEqual([1, 0]);
+    expect(c.x0).toBe(c.x1);            // no line, just the head
+    expect(c.ty).toBe(17);
+    expect(c.tx).toBeGreaterThan(100);
+    expect(c.tx).toBeLessThan(114);
+  });
+
+  it('is a short straight line from edge to edge when the neighbour is in another row', () => {
+    const down = depCurve(box(0, 0), box(106, 90));
+    expect([down.x0, down.y0]).toEqual([88, 34]);     // leaves the bottom edge near its end
+    expect([down.tx, down.ty]).toEqual([118, 90]);    // arrives at the top edge near its start
+    // straight: the control points lie on the line
+    const slope = (down.y1 - down.y0) / (down.x1 - down.x0);
+    expect((down.c1y - down.y0) / (down.c1x - down.x0)).toBeCloseTo(slope);
+    const up = depCurve(box(0, 90), box(106, 0));
+    expect([up.y0, up.ty]).toEqual([90, 34]);
+    expect(up.uy).toBeLessThan(0);
+  });
+
+  it('keeps the curve for goals that are further apart', () => {
+    const c = depCurve(box(0, 0), box(300, 90));
+    expect(c.bare).toBeUndefined();
+    expect([c.x0, c.y0, c.tx, c.ty]).toEqual([100, 17, 300, 107]);
+    expect(c.c1y).toBe(17);             // leaves level, as before
   });
 });

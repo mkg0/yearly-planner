@@ -239,9 +239,31 @@ export interface Curve {
   ty: number;
   ux: number;
   uy: number;
+  /** A short arrow between neighbours: drawn without the dot at its start. */
+  bare?: boolean;
 }
 
 const HEAD = 8;
+/** Below this gap between two goals, the arrow is a short straight one instead of a curve. */
+const NEAR = 24;
+
+/**
+ * A straight arrow from (px, py) to (qx, qy). With too little room for a
+ * line, it is just the arrow head, sitting in the middle of the gap.
+ */
+function straight(px: number, py: number, qx: number, qy: number, ux: number, uy: number): Curve {
+  const len = Math.hypot(qx - px, qy - py);
+  if (len < HEAD + 6) {
+    const tx = (px + qx) / 2 + ux * 5;
+    const ty = (py + qy) / 2 + uy * 5;
+    const bx = tx - ux * HEAD;
+    const by = ty - uy * HEAD;
+    return { x0: bx, y0: by, c1x: bx, c1y: by, c2x: bx, c2y: by, x1: bx, y1: by, tx, ty, ux, uy, bare: true };
+  }
+  const x1 = qx - ux * HEAD;
+  const y1 = qy - uy * HEAD;
+  return { x0: px, y0: py, c1x: px + (x1 - px) / 3, c1y: py + (y1 - py) / 3, c2x: px + ((x1 - px) * 2) / 3, c2y: py + ((y1 - py) * 2) / 3, x1, y1, tx: qx, ty: qy, ux, uy, bare: len < 30 };
+}
 
 /** Dependency arrow from `a` to `b`. */
 export function depCurve(a: Rect, b: Rect): Curve {
@@ -257,6 +279,33 @@ export function depCurve(a: Rect, b: Rect): Curve {
     const ty = uy > 0 ? b.y : b.y + b.h;
     const d = Math.abs(ty - y0) * 0.4;
     return { x0: cx, y0, c1x: cx, c1y: y0 + uy * d, c2x: cx, c2y: ty - uy * d, x1: cx, y1: ty - uy * HEAD, tx: cx, ty, ux: 0, uy };
+  }
+  // `b` begins right where `a` ends: the two are neighbours, and a curve
+  // squeezed into the gap comes out as a wiggle. A short straight arrow
+  // from one to the other says the same thing more simply.
+  const gap = b.x - (a.x + a.w);
+  if (gap >= -6 && gap < NEAR) {
+    const shared = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+    if (shared >= Math.min(a.h, b.h) * 0.4) {
+      // side by side: straight across, level with the part they share
+      const cy = Math.max(a.y, b.y) + shared / 2;
+      return straight(a.x + a.w, cy, b.x, cy, 1, 0);
+    }
+    // `b` is in another row: from the end of `a`'s near edge to the start of `b`'s
+    const down = b.y > a.y;
+    const px = a.x + a.w - Math.min(12, a.w / 2);
+    const qx = b.x + Math.min(12, b.w / 2);
+    const py = down ? a.y + a.h : a.y;
+    const qy = down ? b.y : b.y + b.h;
+    if (Math.abs(qy - py) < HEAD + 6 || (qy - py > 0) !== down) {
+      // the rows touch (or overlap): only a head fits, at the corner where the two meet
+      const mx = a.x + a.w + gap / 2;
+      const my = (py + qy) / 2;
+      const r = Math.SQRT1_2;
+      return straight(mx, my, mx, my, r, down ? r : -r);
+    }
+    const len = Math.hypot(qx - px, qy - py);
+    return straight(px, py, qx, qy, (qx - px) / len, (qy - py) / len);
   }
   return curveBetween(a.x + a.w, a.y + a.h / 2, b.x, b.y + b.h / 2);
 }

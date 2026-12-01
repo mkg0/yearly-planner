@@ -4,7 +4,7 @@ import { BAND_GAP, BIG_MIN_H, GOAL_H, type Layout } from '../model/layout';
 import { HEADER_H } from './camera';
 import { MONTHS_LONG, MONTHS_SHORT, formatSpan, monthOf, nowMonthFloat, yearOf } from '../model/time';
 import type { Camera } from './camera';
-import { C, DONE, DONE_EMOJI, EMOJI_FONT, FREE_SWATCHES, FRESH, SWATCHES, font, freeSwatch, quantize, type Swatch } from './theme';
+import { C, CELEBRATE_EMOJI, DONE, DONE_EMOJI, EMOJI_FONT, FREE_SWATCHES, FRESH, SWATCHES, font, freeSwatch, quantize, type Swatch } from './theme';
 import { fitText, fitTitle, textWidth, wrapText, type Fitted } from './text';
 import type { StripButton, UiState } from './ui-state';
 import {
@@ -69,6 +69,8 @@ const barFont = (size: number) => font(800, size);
 const noteFont = (size: number) => font(700, size);
 const BAR_TITLE_MIN = 6;
 const NOTE_LINE = 16;
+/** Arrows get their pale outline only while this many or fewer are on screen: it doubles their drawing. */
+const OUTLINED_ARROWS_MAX = 60;
 /** The dot grid on the open canvas aims for this spacing on screen, in pixels. */
 const DOT_GAP = 20;
 /** Dot spacing at the default zoom, in months and in world units (both come to about 20 px there). */
@@ -190,8 +192,9 @@ export class Renderer {
       ctx.fillStyle = C.today;
       ctx.fillRect(Math.round(todayX) - 1, head.y, 2, bottom - head.y);
     }
-    this.drawDeps(doc, lay, idx);
+    // Arrows go over the goal cards, so one stays visible where it crosses a card.
     this.drawGoals(doc, lay, idx, nowM);
+    this.drawDeps(doc, lay, idx);
     this.drawItems(doc);
     this.drawOverlays(lay, idx);
     this.drawMarkerFlags(doc, head.y + head.h);
@@ -540,33 +543,58 @@ export class Renderer {
   }
 
   /**
-   * One arrow: a soft thick line with a dot where it starts and a plump,
-   * round-cornered head. `width` is the line's thickness.
+   * Arrows in the current colour: each a soft thick line with a dot where it
+   * starts and a plump, round-cornered head. `width` is the line's thickness;
+   * `pad` fattens every part by that much, for the pale outline drawn
+   * underneath. All of them go down in two strokes and a fill however many
+   * there are, which is what keeps hundreds of arrows cheap.
    */
-  private strokeCurve(c: Curve, width = 2.6) {
+  private strokeCurves(list: readonly Curve[], width = 2.6, pad = 0) {
     const { ctx } = this;
-    ctx.lineWidth = width;
+    ctx.lineWidth = width + pad;
     ctx.beginPath();
-    ctx.moveTo(c.x0, c.y0);
-    ctx.bezierCurveTo(c.c1x, c.c1y, c.c2x, c.c2y, c.x1, c.y1);
+    for (const c of list) {
+      ctx.moveTo(c.x0, c.y0);
+      ctx.bezierCurveTo(c.c1x, c.c1y, c.c2x, c.c2y, c.x1, c.y1);
+    }
     ctx.stroke();
-    // a dot at the start
-    ctx.beginPath();
-    ctx.arc(c.x0, c.y0, width * 1.25, 0, Math.PI * 2);
-    ctx.fill();
-    // the head: a small triangle, stroked as well as filled so its corners come out round
+    // Dots and heads are stroked as well as filled, so the heads' corners
+    // come out round; the dot is drawn smaller by what its stroke adds.
+    const edge = 2.4 + pad;
+    const dot = Math.max(0.5, width * 1.25 + pad / 2 - edge / 2);
     const len = 6 + width;
     const half = 3.2 + width * 0.6;
-    const bx = c.tx - c.ux * len;
-    const by = c.ty - c.uy * len;
     ctx.beginPath();
-    ctx.moveTo(c.tx - c.ux * 1.5, c.ty - c.uy * 1.5);
-    ctx.lineTo(bx - c.uy * half, by + c.ux * half);
-    ctx.lineTo(bx + c.uy * half, by - c.ux * half);
-    ctx.closePath();
-    ctx.lineWidth = 2.4;
+    for (const c of list) {
+      if (!c.bare) {
+        ctx.moveTo(c.x0 + dot, c.y0);
+        ctx.arc(c.x0, c.y0, dot, 0, Math.PI * 2);
+      }
+      const bx = c.tx - c.ux * len;
+      const by = c.ty - c.uy * len;
+      ctx.moveTo(c.tx - c.ux * 1.5, c.ty - c.uy * 1.5);
+      ctx.lineTo(bx - c.uy * half, by + c.ux * half);
+      ctx.lineTo(bx + c.uy * half, by - c.ux * half);
+      ctx.closePath();
+    }
+    ctx.lineWidth = edge;
     ctx.fill();
     ctx.stroke();
+  }
+
+  /** Arrows in one colour; with `outline`, each gets a pale edge so it reads on a goal card of any colour. */
+  private drawArrows(list: readonly Curve[], color: string, alpha: number, width: number, outline: boolean) {
+    const { ctx } = this;
+    if (!list.length) return;
+    ctx.globalAlpha = alpha;
+    if (outline) {
+      ctx.strokeStyle = C.depEdge;
+      ctx.fillStyle = C.depEdge;
+      this.strokeCurves(list, width, 2.4);
+    }
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    this.strokeCurves(list, width);
   }
 
   private drawDeps(doc: Doc, lay: Layout, idx: Index) {
@@ -578,6 +606,8 @@ export class Renderer {
     // of tiny squiggles.
     const base = depVisibility(cam.ppm);
     const faint = base < 0.06;
+    const plain: Curve[] = [];
+    const special: { c: Curve; color: string; width: number }[] = [];
     for (const d of doc.deps) {
       const selected = ui.selected?.kind === 'dep' && ui.selected.id === d.id;
       const blocked = ui.blockedBy?.has(d.id);
@@ -587,23 +617,15 @@ export class Renderer {
       if ((c.x0 < 0 && c.tx < 0) || (c.x0 > W && c.tx > W)) continue;
       if ((c.y0 < 0 && c.ty < 0) || (c.y0 > H && c.ty > H)) continue;
       const hovered = ui.hover?.kind === 'dep' && ui.hover.id === d.id;
-      let color = C.dep;
-      let alpha = base;
-      if (blocked) {
-        color = C.today;
-        alpha = 1;
-      } else if (selected) {
-        color = C.accent;
-        alpha = 1;
-      } else if (hovered) {
-        color = C.inkSoft;
-        alpha = 1;
-      }
-      ctx.globalAlpha = alpha;
-      ctx.strokeStyle = color;
-      ctx.fillStyle = color;
-      this.strokeCurve(c, selected || blocked ? 3.4 : 2.6);
+      if (blocked) special.push({ c, color: C.today, width: 3.4 });
+      else if (selected) special.push({ c, color: C.accent, width: 3.4 });
+      else if (hovered) special.push({ c, color: C.inkSoft, width: 2.6 });
+      else plain.push(c);
     }
+    // The ordinary ones together, then the few that stand out, on top. The
+    // outline doubles the drawing, so a screen crowded with arrows goes without.
+    this.drawArrows(plain, C.dep, base, 2.6, plain.length <= OUTLINED_ARROWS_MAX);
+    for (const a of special) this.drawArrows([a.c], a.color, 1, a.width, true);
     ctx.globalAlpha = 1;
   }
 
@@ -682,7 +704,7 @@ export class Renderer {
           ctx.setLineDash([]);
         } else {
           ctx.strokeStyle = sw.edge;
-          // a finished goal's yellow outline is a touch heavier so it reads against the pink
+          // a finished goal's green outline is a touch heavier so it reads against the pink
           ctx.lineWidth = g.done ? 1.6 : 1;
           ctx.stroke();
         }
@@ -712,7 +734,7 @@ export class Renderer {
             ctx.font = `14px ${EMOJI_FONT}`;
             ctx.textAlign = 'center';
             ctx.fillStyle = ink;
-            ctx.fillText(DONE_EMOJI, tick.cx, tick.cy + 1);
+            ctx.fillText((ui.celebrating.get(g.id) ?? 0) > performance.now() ? CELEBRATE_EMOJI : DONE_EMOJI, tick.cx, tick.cy + 1);
             ctx.textAlign = 'left';
           } else {
             ctx.strokeStyle = overdue ? C.today : ink;
@@ -1180,7 +1202,7 @@ export class Renderer {
         ctx.strokeStyle = color;
         ctx.fillStyle = color;
         if (ui.link.invalid) ctx.setLineDash([5, 4]);
-        this.strokeCurve(curveBetween(a.x + a.w, a.y + a.h / 2, bx, by), 3);
+        this.strokeCurves([curveBetween(a.x + a.w, a.y + a.h / 2, bx, by)], 3);
         ctx.setLineDash([]);
       }
     }

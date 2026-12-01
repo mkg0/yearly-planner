@@ -48,6 +48,8 @@ export interface UiState {
   ghost: Ghost | null;
   /** Several goals selected together (by dragging a box, or shift-clicking). */
   multi: Set<Id>;
+  /** Goals marked done a moment ago, and until when (page clock) each shows its party emoji. */
+  celebrating: Map<Id, number>;
   /** The selection box being dragged, in screen pixels. */
   marquee: { x: number; y: number; w: number; h: number } | null;
   /** Where dependents will land if the current drag is released. */
@@ -77,6 +79,7 @@ export function createUiState(): UiState {
     selected: null,
     ghost: null,
     multi: new Set(),
+    celebrating: new Map(),
     marquee: null,
     pushGhosts: null,
     link: null,

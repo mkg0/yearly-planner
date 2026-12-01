@@ -60,6 +60,41 @@ export function chainOf(deps: Dep[], id: Id): Set<Id> {
 }
 
 /**
+ * `id` and every goal joined to it by arrows, in either direction and through
+ * any number of steps, as long as the path stays among goals in the same row
+ * (the main row, or the same big goal). These travel together when one of
+ * them is dragged out to start a new big goal.
+ */
+export function linkedInRow(doc: Doc, id: Id): Set<Id> {
+  const out = new Set<Id>([id]);
+  const parentOf = new Map<Id, Id | null>();
+  for (const g of doc.goals) parentOf.set(g.id, g.parent);
+  if (!parentOf.has(id)) return out;
+  const row = parentOf.get(id);
+  const next = new Map<Id, Id[]>();
+  const join = (a: Id, b: Id) => {
+    const list = next.get(a);
+    if (list) list.push(b);
+    else next.set(a, [b]);
+  };
+  for (const d of doc.deps) {
+    if (parentOf.get(d.from) !== row || parentOf.get(d.to) !== row || !parentOf.has(d.from) || !parentOf.has(d.to)) continue;
+    join(d.from, d.to);
+    join(d.to, d.from);
+  }
+  const stack = [id];
+  while (stack.length) {
+    for (const other of next.get(stack.pop()!) ?? []) {
+      if (!out.has(other)) {
+        out.add(other);
+        stack.push(other);
+      }
+    }
+  }
+  return out;
+}
+
+/**
  * Earliest start allowed for a goal with granularity `snap` that depends on
  * something ending in month `prereqEnd`. Sharing the month (or, for fuzzy
  * goals, the quarter/year) with the prerequisite's end is allowed.
